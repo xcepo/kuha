@@ -4,7 +4,8 @@ import { FILTERS, composite, type Sticker } from '@/lib/kiosk/compose';
 import { LAYOUTS, type Preset } from '@/lib/kiosk/layouts';
 
 export const STICKERS = ['heart', 'star', 'crown', 'sparkle'].map((n) => `/stickers/${n}.svg`);
-export type PlacedSticker = { src: string; x: number; y: number; size: number }; // canvas pixels
+import type { PlacedSticker } from '@/lib/kiosk/sessionStore';
+export type { PlacedSticker };
 
 async function loadBitmap(src: string): Promise<ImageBitmap> {
   const img = new Image();
@@ -83,20 +84,32 @@ export function Review({ shots, preset, frame, filter, onFilter, stickers, onSti
         >
           {preview && <img src={preview} alt="Your photos" className="h-full w-full rounded-lg shadow-2xl" data-testid="review-preview" />}
           {stickers.map((s, i) => (
-            <img
+            <div
               key={i}
-              src={s.src}
-              alt=""
-              className="absolute cursor-move select-none"
-              draggable={false}
+              className="absolute"
               style={{ left: `${((s.x - s.size / 2) / layout.width) * 100}%`, top: `${((s.y - s.size / 2) / layout.height) * 100}%`, width: `${(s.size / layout.width) * 100}%` }}
-              onPointerDown={(e) => {
-                e.stopPropagation();
-                (e.currentTarget.parentElement as HTMLElement).setPointerCapture(e.pointerId);
-                drag.current = i;
-              }}
-              onDoubleClick={() => onStickers(stickers.filter((_, j) => j !== i))}
-            />
+            >
+              <img
+                src={s.src}
+                alt=""
+                className="w-full cursor-move select-none"
+                data-testid="placed-sticker"
+                draggable={false}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  boxRef.current!.setPointerCapture(e.pointerId);
+                  drag.current = i;
+                }}
+              />
+              <button
+                aria-label="Remove sticker"
+                className="absolute -right-3 -top-3 flex h-9 w-9 items-center justify-center rounded-full bg-black/80 text-xl font-bold text-white"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={() => onStickers(stickers.filter((_, j) => j !== i))}
+              >
+                ×
+              </button>
+            </div>
           ))}
         </div>
       </div>
@@ -112,7 +125,7 @@ export function Review({ shots, preset, frame, filter, onFilter, stickers, onSti
           </div>
         </section>
         <section>
-          <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-neutral-400">Stickers <span className="normal-case text-neutral-500">(drag; double-tap to remove)</span></h3>
+          <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-neutral-400">Stickers <span className="normal-case text-neutral-500">(drag to move, × to remove)</span></h3>
           <div className="grid grid-cols-4 gap-2">
             {STICKERS.map((src) => (
               <button key={src} className="rounded-xl bg-neutral-800 p-2" aria-label={`Add sticker ${src.split('/').pop()}`}

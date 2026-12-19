@@ -2,6 +2,8 @@ import type { Preset } from './layouts';
 
 export type KioskStep = 'pair' | 'idle' | 'consent' | 'layout' | 'capture' | 'review' | 'done' | 'nocamera';
 
+export type PlacedSticker = { src: string; x: number; y: number; size: number }; // canvas pixels
+
 export type SavedSession = {
   sessionId: string;
   galleryId: string;
@@ -16,6 +18,7 @@ export type SavedSession = {
   filter: string;
   compositeId?: string; // reused after a reload so the composite upload overwrites instead of duplicating
   printsUsed?: number;
+  stickers?: PlacedSticker[]; // saved so a reload on review/done keeps them
 };
 
 const RESUME_GRACE_MS = 60 * 60_000; // after this, an abandoned session is dropped instead of resumed

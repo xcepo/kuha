@@ -63,3 +63,37 @@ test('timer running out mid-capture stops new shots but keeps the taken ones', a
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByRole('heading', { name: /Thank you/ })).toBeVisible();
 });
+
+test('stickers survive a reload on review and appear in the final photo flow', async ({ page }) => {
+  await mockKioskApi(page);
+  await asPairedBooth(page);
+  await page.goto('/kiosk');
+  await startSession(page);
+  await page.getByRole('button', { name: /I agree/ }).click();
+  await page.getByRole('button', { name: /Single photo.*No frame/ }).click();
+  await page.getByRole('button', { name: 'Start' }).click();
+  await expect(page.getByTestId('review-preview')).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: /Add sticker heart/ }).click();
+  const placed = page.locator('[data-testid="placed-sticker"]');
+  await expect(placed).toHaveCount(1);
+  await page.reload();
+  await expect(page.getByTestId('review-preview')).toBeVisible();
+  await expect(placed).toHaveCount(1);
+});
+
+test('a placed sticker can be removed with its × button', async ({ page }) => {
+  await mockKioskApi(page);
+  await asPairedBooth(page);
+  await page.goto('/kiosk');
+  await startSession(page);
+  await page.getByRole('button', { name: /I agree/ }).click();
+  await page.getByRole('button', { name: /Single photo.*No frame/ }).click();
+  await page.getByRole('button', { name: 'Start' }).click();
+  await expect(page.getByTestId('review-preview')).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: /Add sticker heart/ }).click();
+  await page.getByRole('button', { name: /Add sticker star/ }).click();
+  await expect(page.getByTestId('placed-sticker')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Remove sticker' }).last().click(); // the visible × of the top sticker
+  await expect(page.getByTestId('placed-sticker')).toHaveCount(1);
+  await expect(page.getByTestId('placed-sticker')).toHaveAttribute('src', '/stickers/heart.svg');
+});

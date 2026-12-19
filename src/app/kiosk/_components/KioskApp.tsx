@@ -10,7 +10,7 @@ import { useCamera } from './useCamera';
 import { PinPad } from './PinPad';
 import { TimerBar } from './TimerBar';
 import { CameraStage } from './CameraStage';
-import { Review, type PlacedSticker } from './Review';
+import { Review } from './Review';
 import { DoneScreen } from './DoneScreen';
 
 export type KioskMode =
@@ -30,7 +30,6 @@ export function KioskApp({ mode }: { mode: KioskMode }) {
   const [step, setStep] = useState<KioskStep | 'loading'>('loading');
   const [shots, setShots] = useState<ImageBitmap[]>([]);
   const [frame, setFrame] = useState<ImageBitmap | null>(null);
-  const [stickers, setStickers] = useState<PlacedSticker[]>([]);
   const [captureSlots, setCaptureSlots] = useState<number[]>([]);
   const [dialog, setDialog] = useState<'start' | 'extend' | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -77,7 +76,6 @@ export function KioskApp({ mode }: { mode: KioskMode }) {
     sessionStore.save(saved);
     setSession(saved);
     setShots([]);
-    setStickers([]);
     setFrame(null);
     setStep('consent');
   }, [sessionStore]);
@@ -201,7 +199,6 @@ export function KioskApp({ mode }: { mode: KioskMode }) {
     sessionStore.clear();
     setSession(null);
     setShots([]);
-    setStickers([]);
     setPackageId(null);
     if (mode.kind === 'demo') {
       window.location.reload();
@@ -289,8 +286,8 @@ export function KioskApp({ mode }: { mode: KioskMode }) {
           frame={frame}
           filter={session.filter}
           onFilter={(filter) => update({ filter })}
-          stickers={stickers}
-          onStickers={setStickers}
+          stickers={session.stickers ?? []}
+          onStickers={(stickers) => update({ stickers })}
           retakesLeft={session.retakeLimit - session.retakesUsed}
           canRetake={canCapture(timer)}
           onRetake={(slot) => {
@@ -302,7 +299,7 @@ export function KioskApp({ mode }: { mode: KioskMode }) {
       )}
 
       {step === 'done' && session && (
-        <DoneScreen session={session} shots={shots} frame={frame} stickers={stickers} onUpdate={update} onUploadNow={() => booth && void flush(uploader(booth))} onFinish={finish} />
+        <DoneScreen session={session} shots={shots} frame={frame} stickers={session.stickers ?? []} onUpdate={update} onUploadNow={() => booth && void flush(uploader(booth))} onFinish={finish} />
       )}
 
       {dialog === 'start' && (
