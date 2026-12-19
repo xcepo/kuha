@@ -277,6 +277,7 @@ export function KioskApp({ mode }: { mode: KioskMode }) {
           canCapture={canCapture(timer)}
           grab={camera.grab}
           onShot={onShot}
+          onCameraError={camera.fail}
           onFinished={() => update({ step: sessionRef.current?.shotIds.some(Boolean) ? 'review' : 'done' })}
         />
       ))}

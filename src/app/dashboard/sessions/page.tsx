@@ -5,7 +5,7 @@ import { dailySales, manilaDate, manilaDayRange } from '@/lib/server/sales';
 const peso = (n: number) => `₱${n.toLocaleString('en-PH')}`;
 
 export default async function SessionsPage({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
-  const { db } = await getStudio();
+  const { db, isDemo } = await getStudio();
   const today = manilaDate(new Date());
   const q = (await searchParams).date;
   const date = q && /^\d{4}-\d{2}-\d{2}$/.test(q) ? q : today;
@@ -56,7 +56,7 @@ export default async function SessionsPage({ searchParams }: { searchParams: Pro
               <td>{r.packages?.name ?? '—'}</td>
               <td>{peso(r.price_php)}</td>
               <td>{r.photos[0]?.count ?? 0}</td>
-              <td><a href={`/g/${r.gallery_id}`} target="_blank" className="text-rose-600 underline">Gallery</a></td>
+              <td>{!isDemo && <a href={`/g/${r.gallery_id}`} target="_blank" className="text-rose-600 underline">Gallery</a>}</td>
             </tr>
           ))}
           {!rows.length && <tr><td colSpan={6} className="py-6 text-neutral-500">No sessions this day.</td></tr>}

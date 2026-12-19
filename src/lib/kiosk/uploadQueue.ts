@@ -16,23 +16,33 @@ export async function pending(sessionId?: string): Promise<QueuedPhoto[]> {
   return sessionId ? all.filter((p) => p.sessionId === sessionId) : all;
 }
 
-let flushing: Promise<{ uploaded: number; failed: number }> | null = null;
+type FlushResult = { uploaded: number; failed: number; dropped: number };
+let flushing: Promise<FlushResult> | null = null;
+
+// The server will never accept these (bad request, session gone, closed or full, too large): stop retrying.
+// 401 is kept: the booth may be re-paired and the photo is still the customer's.
+const PERMANENT = new Set([400, 404, 409, 413]);
+const isPermanent = (e: unknown) => typeof (e as { status?: unknown })?.status === 'number' && PERMANENT.has((e as { status: number }).status);
 
 /** Uploads each queued photo; removes it only after upload resolves. Concurrent calls share one run. */
-export function flush(upload: (p: QueuedPhoto) => Promise<void>): Promise<{ uploaded: number; failed: number }> {
+export function flush(upload: (p: QueuedPhoto) => Promise<void>): Promise<FlushResult> {
   flushing ??= (async () => {
     let uploaded = 0;
     let failed = 0;
+    let dropped = 0;
     for (const p of await pending()) {
       try {
         await upload(p);
         await del(PREFIX + p.id);
         uploaded++;
-      } catch {
-        failed++;
+      } catch (e) {
+        if (isPermanent(e)) {
+          await del(PREFIX + p.id);
+          dropped++;
+        } else failed++;
       }
     }
-    return { uploaded, failed };
+    return { uploaded, failed, dropped };
   })().finally(() => (flushing = null));
   return flushing;
 }

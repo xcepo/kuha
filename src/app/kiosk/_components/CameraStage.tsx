@@ -5,7 +5,7 @@ import type { RefCallback } from 'react';
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Live preview + 3-2-1 countdown for each slot in `slots`. Stops as soon as canCapture turns false. */
-export function CameraStage({ videoRef, ready, slots, total, canCapture, grab, onShot, onFinished }: {
+export function CameraStage({ videoRef, ready, slots, total, canCapture, grab, onShot, onFinished, onCameraError }: {
   videoRef: RefCallback<HTMLVideoElement>;
   ready: boolean;
   slots: number[];
@@ -14,6 +14,7 @@ export function CameraStage({ videoRef, ready, slots, total, canCapture, grab, o
   grab: () => Promise<Blob>;
   onShot: (slot: number, blob: Blob) => Promise<void>;
   onFinished: () => void;
+  onCameraError: () => void;
 }) {
   const [running, setRunning] = useState(false);
   const [count, setCount] = useState<number | null>(null);
@@ -38,7 +39,13 @@ export function CameraStage({ videoRef, ready, slots, total, canCapture, grab, o
         setCount(null);
         if (cancelled || !canRef.current) break;
         setFlash(true);
-        const blob = await grab();
+        let blob: Blob;
+        try {
+          blob = await grab();
+        } catch {
+          if (!cancelled) onCameraError();
+          return;
+        }
         await onShot(slot, blob);
         await sleep(250);
         setFlash(false);

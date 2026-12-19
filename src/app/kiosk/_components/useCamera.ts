@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 export type CameraStatus = 'starting' | 'ready' | 'unavailable';
 
+const START_TIMEOUT_MS = 15_000;
+
 /** Any webcam, or a real camera through an HDMI capture card (it shows up as a webcam). */
 export function useCamera(active: boolean) {
   const videoEl = useRef<HTMLVideoElement | null>(null);
@@ -31,6 +33,10 @@ export function useCamera(active: boolean) {
   useEffect(() => {
     if (!active) return;
     let cancelled = false;
+    // A permission prompt nobody answers must not leave the customer on "Starting camera…" forever.
+    const timeout = setTimeout(() => {
+      if (!cancelled && !streamRef.current?.active) setStatus('unavailable');
+    }, START_TIMEOUT_MS);
     (async () => {
       try {
         if (!navigator.mediaDevices?.getUserMedia) throw new Error('no camera API');
@@ -40,6 +46,8 @@ export function useCamera(active: boolean) {
         });
         if (cancelled) return stream.getTracks().forEach((t) => t.stop());
         streamRef.current = stream;
+        // camera or capture card unplugged mid-session
+        stream.getVideoTracks().forEach((t) => t.addEventListener('ended', () => !cancelled && setStatus('unavailable')));
         attach(videoEl.current);
       } catch {
         if (!cancelled) setStatus('unavailable');
@@ -47,6 +55,7 @@ export function useCamera(active: boolean) {
     })();
     return () => {
       cancelled = true;
+      clearTimeout(timeout);
       streamRef.current?.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
       setStatus('starting');
@@ -55,7 +64,8 @@ export function useCamera(active: boolean) {
 
   /** Grabs the current frame as a JPEG, mirrored to match the selfie-style preview. */
   async function grab(): Promise<Blob> {
-    const v = videoEl.current!;
+    const v = videoEl.current;
+    if (!v || !v.videoWidth) throw new Error('no camera frame');
     const c = document.createElement('canvas');
     c.width = v.videoWidth;
     c.height = v.videoHeight;
@@ -66,5 +76,7 @@ export function useCamera(active: boolean) {
     return new Promise((ok, fail) => c.toBlob((b) => (b ? ok(b) : fail(new Error('capture failed'))), 'image/jpeg', 0.92));
   }
 
-  return { videoRef, status, grab };
+  const fail = useCallback(() => setStatus('unavailable'), []);
+
+  return { videoRef, status, grab, fail };
 }

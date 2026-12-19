@@ -8,12 +8,15 @@ export function isCronAuthorized(header: string | null, secret: string | undefin
 }
 
 const UPLOAD_GRACE_MS = 60 * 60_000; // slow Wi-Fi: queued photos may arrive after the session ends
-const MAX_PHOTOS = 30;
+// The demo token is public, so demo storage is kept small: 4 shots + 1 composite + 1 retake.
+const LIMITS = { normal: { photos: 30, bytes: 15 * 1024 * 1024 }, demo: { photos: 6, bytes: 3 * 1024 * 1024 } };
 
 /** Limits what a booth token (including the public demo token) can store. */
-export function uploadRejection(endsAt: string, nowMs: number, existingPhotos: number): string | null {
-  if (nowMs > Date.parse(endsAt) + UPLOAD_GRACE_MS) return 'Session closed';
-  if (existingPhotos >= MAX_PHOTOS) return 'Photo limit reached';
+export function uploadRejection(u: { endsAt: string; nowMs: number; existingPhotos: number; bytes: number; isDemo: boolean }): string | null {
+  const limit = u.isDemo ? LIMITS.demo : LIMITS.normal;
+  if (u.nowMs > Date.parse(u.endsAt) + UPLOAD_GRACE_MS) return 'Session closed';
+  if (u.bytes > limit.bytes) return 'Photo too large';
+  if (u.existingPhotos >= limit.photos) return 'Photo limit reached';
   return null;
 }
 

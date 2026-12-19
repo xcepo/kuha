@@ -20,7 +20,7 @@ Next.js 16 (App Router, TypeScript) · Supabase (Postgres with row-level securit
 
 **Print.** Shots are composed on a canvas at 300 dpi (4x6 = 1200x1800 px; strips are 600x1800, printed two per 4x6 sheet and cut). The browser prints only that sheet with `@page { size: 4in 6in }`.
 
-**Privacy.** A consent screen comes before the camera (RA 10173). Galleries live at unguessable 128-bit links, are `noindex`, serve photos through 1-hour signed URLs from a private bucket, and are deleted after 30 days (24 hours for the demo) by `api/cron/cleanup`.
+**Privacy.** A consent screen comes before the camera (RA 10173). Galleries live at unguessable 128-bit links, are `noindex`, serve photos through 1-hour signed URLs from a private bucket, and their photos are deleted after 30 days (24 hours for the demo) by `api/cron/cleanup`. Session rows stay as the sales record.
 
 **Tenancy.** Every table has row-level security scoped to the studio (`supabase/migrations`). Kiosks authenticate with a per-booth token (stored only as a bcrypt hash) obtained by a one-time pair code; their writes go through server routes.
 
@@ -42,7 +42,7 @@ supabase/           migrations + demo seed
 2. `cp .env.example .env.local` and fill in the keys (Project Settings → API).
 3. `npm install && npm run dev`, then open http://localhost:3000.
 
-For the read-only demo dashboard: in Supabase Auth add the user `demo@kuha.app` with user metadata `{"skip_studio": "true"}`, run `supabase/seed.sql` again, and set `NEXT_PUBLIC_DEMO_PASSWORD`.
+The seed creates two demo studios: one the public kiosk demo writes to, and one with sample sales that the public demo dashboard reads, so demo visitors never see each other's photos. For the read-only demo dashboard: in Supabase Auth add the user `demo@kuha.app` with user metadata `{"skip_studio": "true"}`, run `supabase/seed.sql` again, and set `NEXT_PUBLIC_DEMO_PASSWORD`.
 
 ## Tests
 
@@ -50,7 +50,7 @@ For the read-only demo dashboard: in Supabase Auth add the user `demo@kuha.app` 
 npm test          # unit tests (timer, layouts, upload queue, auth, gallery, sales, limits)
 npm run db:check  # applies migrations + seed to a throwaway local Postgres and checks RLS isolation
 npm run e2e       # Playwright with a fake camera: full kiosk session, reload/resume, timer expiry,
-                  # wrong PIN, no camera, 4x6 print page, demo mode (kiosk API mocked)
+                  # wrong PIN, no camera, camera unplugged, unanswered camera prompt, 4x6 print page, demo mode (kiosk API mocked)
 ```
 
 ## Deploy

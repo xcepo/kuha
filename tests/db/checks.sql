@@ -27,3 +27,32 @@ do $$ declare n int; begin
   if n <> 0 then raise exception 'demo staff could update packages'; end if;
 end $$;
 reset role;
+
+-- I1: an upload upsert must not move an existing photo row to another session or path.
+insert into sessions (id, studio_id, booth_id, gallery_id, ends_at, price_php, expires_at)
+  select '00000000-0000-4000-8000-0000000000e1', studio_id, id, 'victimgallery000000000', now(), 0, now() + interval '30 days' from booths where name = 'A-booth';
+insert into sessions (id, studio_id, booth_id, gallery_id, ends_at, price_php, expires_at)
+  select '00000000-0000-4000-8000-0000000000e2', studio_id, id, 'attackgallery000000000', now(), 0, now() + interval '30 days' from booths where name = 'B-booth';
+insert into photos (id, session_id, kind, path) values ('00000000-0000-4000-8000-0000000000f1', '00000000-0000-4000-8000-0000000000e1', 'shot', 'a/victim.jpg');
+do $$ begin
+  begin
+    insert into photos (id, session_id, kind, path) values ('00000000-0000-4000-8000-0000000000f1', '00000000-0000-4000-8000-0000000000e2', 'shot', 'b/attack.jpg')
+      on conflict (id) do update set session_id = excluded.session_id, path = excluded.path, kind = excluded.kind;
+  exception when others then null; end;
+  if (select session_id from photos where id = '00000000-0000-4000-8000-0000000000f1') <> '00000000-0000-4000-8000-0000000000e1' then
+    raise exception 'I1: photo row was moved to another session';
+  end if;
+end $$;
+
+-- C1: the public demo dashboard login must not see sessions (and so galleries) from the public demo kiosk.
+insert into sessions (studio_id, booth_id, gallery_id, ends_at, price_php, expires_at)
+  select studio_id, id, 'demokioskvisitor000000', now(), 0, now() + interval '1 day' from booths where id = '00000000-0000-4000-8000-00000000d001';
+set role authenticated;
+set request.jwt.sub = '00000000-0000-0000-0000-0000000000dd';
+do $$ begin
+  if exists (select 1 from sessions where gallery_id = 'demokioskvisitor000000') then
+    raise exception 'C1: demo dashboard user can see a demo kiosk visitor session';
+  end if;
+  if (select count(*) from sessions) = 0 then raise exception 'C1: demo dashboard should show seeded sample sales'; end if;
+end $$;
+reset role;
