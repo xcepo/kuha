@@ -93,7 +93,9 @@ test('a placed sticker can be removed with its × button', async ({ page }) => {
   await page.getByRole('button', { name: /Add sticker heart/ }).click();
   await page.getByRole('button', { name: /Add sticker star/ }).click();
   await expect(page.getByTestId('placed-sticker')).toHaveCount(2);
-  await page.getByRole('button', { name: 'Remove sticker' }).last().click(); // the visible × of the top sticker
+  const [a, b] = await page.getByTestId('placed-sticker').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().left));
+  expect(a).not.toBe(b); // new stickers are offset, not stacked
+  await page.getByRole('button', { name: 'Remove sticker' }).first().click(); // reachable without dragging the top one away
   await expect(page.getByTestId('placed-sticker')).toHaveCount(1);
-  await expect(page.getByTestId('placed-sticker')).toHaveAttribute('src', '/stickers/heart.svg');
+  await expect(page.getByTestId('placed-sticker')).toHaveAttribute('src', '/stickers/star.svg');
 });

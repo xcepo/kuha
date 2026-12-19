@@ -18,6 +18,13 @@ export async function toStickers(placed: PlacedSticker[]): Promise<Sticker[]> {
   return Promise.all(placed.map(async (p) => ({ img: await loadBitmap(p.src), x: p.x - p.size / 2, y: p.y - p.size / 2, w: p.size, h: p.size })));
 }
 
+/** New stickers start at the center, then cascade diagonally outward (5 spots, then repeat) so they don't stack. */
+function newSticker(src: string, count: number, w: number, h: number): PlacedSticker {
+  const size = w / 4;
+  const step = [0, 1, -1, 2, -2][count % 5] * (size / 2);
+  return { src, x: w / 2 + step, y: h / 2 + step, size };
+}
+
 /** Pick a filter, place stickers, retake a shot. */
 export function Review({ shots, preset, frame, filter, onFilter, stickers, onStickers, retakesLeft, canRetake, onRetake, onDone }: {
   shots: ImageBitmap[];
@@ -129,7 +136,7 @@ export function Review({ shots, preset, frame, filter, onFilter, stickers, onSti
           <div className="grid grid-cols-4 gap-2">
             {STICKERS.map((src) => (
               <button key={src} className="rounded-xl bg-neutral-800 p-2" aria-label={`Add sticker ${src.split('/').pop()}`}
-                onClick={() => onStickers([...stickers, { src, x: layout.width / 2, y: layout.height / 2, size: layout.width / 4 }])}>
+                onClick={() => onStickers([...stickers, newSticker(src, stickers.length, layout.width, layout.height)])}>
                 <img src={src} alt="" />
               </button>
             ))}
