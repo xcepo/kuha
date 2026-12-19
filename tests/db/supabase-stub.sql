@@ -1,6 +1,6 @@
 -- Minimal stand-ins for Supabase's auth and storage schemas, to apply migrations to plain Postgres in tests.
 create schema auth;
-create table auth.users (id uuid primary key default gen_random_uuid(), raw_user_meta_data jsonb default '{}');
+create table auth.users (id uuid primary key default gen_random_uuid(), email text, raw_user_meta_data jsonb default '{}');
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.sub', true), '')::uuid $$;
 create schema storage;
 create table storage.buckets (id text primary key, name text, public boolean);

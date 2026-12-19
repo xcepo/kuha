@@ -7,7 +7,10 @@ export default async function FramesPage() {
   const { db } = await getStudio();
   const { data: frames } = await db.from('frames').select('id, name, preset, image_path').order('name');
   const signed = await Promise.all(
-    (frames ?? []).map(async (f) => ({ ...f, url: (await db.storage.from('frames').createSignedUrl(f.image_path, 3600)).data?.signedUrl })),
+    (frames ?? []).map(async (f) => ({
+      ...f,
+      url: f.image_path.startsWith('/') ? f.image_path : (await db.storage.from('frames').createSignedUrl(f.image_path, 3600)).data?.signedUrl,
+    })),
   );
   return (
     <>

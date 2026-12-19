@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { kioskFetch, clockOffset, uploader, KioskApiError, type KioskConfig, type StartedSession } from '@/lib/kiosk/api';
-import { sessionStore, boothStore, type SavedSession, type KioskStep, type BoothCredentials } from '@/lib/kiosk/sessionStore';
+import { sessionStore as boothSessionStore, demoSessionStore, boothStore, type SavedSession, type KioskStep, type BoothCredentials } from '@/lib/kiosk/sessionStore';
 import { getTimerState, serverNow, canCapture } from '@/lib/kiosk/timer';
 import { LAYOUTS, type Preset } from '@/lib/kiosk/layouts';
 import { enqueue, flush, startAutoFlush } from '@/lib/kiosk/uploadQueue';
@@ -16,13 +16,14 @@ import { DoneScreen } from './DoneScreen';
 export type KioskMode =
   | { kind: 'booth' }
   /** Demo: credentials and session come from the demo endpoint, no pairing or PIN. */
-  | { kind: 'demo'; startDemo: () => Promise<{ booth: BoothCredentials; session: StartedSession }> };
+  | { kind: 'demo'; booth: BoothCredentials; startDemo: () => Promise<{ booth: BoothCredentials; session: StartedSession }> };
 
 async function bitmapFromUrl(url: string) {
   return createImageBitmap(await (await fetch(url)).blob());
 }
 
 export function KioskApp({ mode }: { mode: KioskMode }) {
+  const sessionStore = mode.kind === 'demo' ? demoSessionStore : boothSessionStore;
   const [booth, setBooth] = useState<BoothCredentials | null>(null);
   const [config, setConfig] = useState<KioskConfig | null>(null);
   const [session, setSession] = useState<SavedSession | null>(null);
@@ -34,7 +35,7 @@ export function KioskApp({ mode }: { mode: KioskMode }) {
   const [dialog, setDialog] = useState<'start' | 'extend' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [packageId, setPackageId] = useState<string | null>(null);
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(0); // set by the ticker below; 0 = not yet known (also during prerender)
 
   const camera = useCamera(step === 'capture');
   // CameraStage's capture loop outlives renders; it reads the latest session through this ref.
@@ -48,7 +49,7 @@ export function KioskApp({ mode }: { mode: KioskMode }) {
     return () => clearInterval(t);
   }, []);
 
-  const timer = useMemo(() => (session ? getTimerState(session.endsAt, now) : null), [session, now]);
+  const timer = useMemo(() => (session && now ? getTimerState(session.endsAt, now) : null), [session, now]);
 
   const update = useCallback((patch: Partial<SavedSession>) => {
     setSession((s) => {
@@ -58,7 +59,7 @@ export function KioskApp({ mode }: { mode: KioskMode }) {
       return next;
     });
     if (patch.step) setStep(patch.step);
-  }, []);
+  }, [sessionStore]);
 
   const loadShots = useCallback(async (ids: string[]) => {
     const bitmaps = await Promise.all(ids.map(async (id) => {
@@ -79,36 +80,40 @@ export function KioskApp({ mode }: { mode: KioskMode }) {
     setStickers([]);
     setFrame(null);
     setStep('consent');
-  }, []);
+  }, [sessionStore]);
+
+  async function resume(b: BoothCredentials, saved: SavedSession) {
+    const fresh = await kioskFetch<StartedSession>(`/api/kiosk/session/${saved.sessionId}`, b);
+    const resumed: SavedSession = { ...saved, endsAt: fresh.endsAt, step: saved.step === 'capture' ? 'review' : saved.step };
+    if (resumed.step === 'review' && !resumed.shotIds.some(Boolean)) resumed.step = 'capture';
+    sessionStore.save(resumed);
+    setSession(resumed);
+    await loadShots(resumed.shotIds);
+    if (resumed.preset) setCaptureSlots(LAYOUTS[resumed.preset].slots.map((_, i) => i).filter((i) => !resumed.shotIds[i]));
+    setStep(resumed.step);
+  }
 
   // Boot: pairing, config, and resume of an interrupted session.
   useEffect(() => {
     (async () => {
       try {
-        let b = boothStore.load();
         const saved = sessionStore.load();
-        if (mode.kind === 'demo' && !saved) {
-          const demo = await mode.startDemo();
-          boothStore.save(demo.booth);
-          b = demo.booth;
+        if (mode.kind === 'demo') {
+          // demo credentials are never written to boothStore, so a real kiosk's pairing is untouched
+          const demo = saved ? null : await mode.startDemo();
+          const b = demo?.booth ?? mode.booth;
           setBooth(b);
           setConfig(await kioskFetch<KioskConfig>('/api/kiosk/config', b));
-          begin(demo.session);
+          if (demo) return begin(demo.session);
+          await resume(b, saved!);
           return;
         }
+        const b = boothStore.load();
         if (!b) return setStep('pair');
         setBooth(b);
         setConfig(await kioskFetch<KioskConfig>('/api/kiosk/config', b));
-        if (saved) {
-          const fresh = await kioskFetch<StartedSession>(`/api/kiosk/session/${saved.sessionId}`, b);
-          const resumed: SavedSession = { ...saved, endsAt: fresh.endsAt, step: saved.step === 'capture' ? 'review' : saved.step };
-          if (resumed.step === 'review' && !resumed.shotIds.some(Boolean)) resumed.step = 'capture';
-          sessionStore.save(resumed);
-          setSession(resumed);
-          await loadShots(resumed.shotIds);
-          if (resumed.preset) setCaptureSlots(LAYOUTS[resumed.preset].slots.map((_, i) => i).filter((i) => !resumed.shotIds[i]));
-          setStep(resumed.step);
-        } else setStep('idle');
+        if (saved) await resume(b, saved);
+        else setStep('idle');
       } catch (e) {
         if (e instanceof KioskApiError && e.status === 401) {
           boothStore.clear();
@@ -116,7 +121,7 @@ export function KioskApp({ mode }: { mode: KioskMode }) {
         }
         if (e instanceof KioskApiError && e.status === 404) sessionStore.clear();
         setError(e instanceof Error ? e.message : 'Could not reach the server');
-        setStep(boothStore.load() ? 'idle' : 'pair');
+        setStep(mode.kind === 'demo' || boothStore.load() ? 'idle' : 'pair');
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- boot once
@@ -222,7 +227,11 @@ export function KioskApp({ mode }: { mode: KioskMode }) {
           <h1 className="my-4 text-6xl font-black">{studioName}</h1>
           <p className="text-xl text-neutral-300">Welcome! Ask our staff to start your session.</p>
           {error && !dialog && <p className="mt-4 text-red-400" role="alert">{error}</p>}
-          <button className="mt-16 rounded-xl bg-neutral-800 px-6 py-3 text-neutral-300" onClick={() => { setError(null); setDialog('start'); }}>Staff: start session</button>
+          {mode.kind === 'demo' ? (
+            <button className="mt-16 rounded-full bg-rose-500 px-10 py-4 text-xl font-bold" onClick={() => location.reload()}>Start the demo</button>
+          ) : (
+            <button className="mt-16 rounded-xl bg-neutral-800 px-6 py-3 text-neutral-300" onClick={() => { setError(null); setDialog('start'); }}>Staff: start session</button>
+          )}
         </Center>
       )}
 

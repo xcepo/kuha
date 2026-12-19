@@ -1,5 +1,6 @@
 'use server';
 import { revalidatePath } from 'next/cache';
+import { unstable_rethrow } from 'next/navigation';
 import { requireOwner } from '@/lib/dashboard/studio';
 import { validatePin, validatePackage, newPairCode, validateFrameFile, pngSize, type PackageInput } from '@/lib/dashboard/validate';
 import { hashSecret } from '@/lib/server/boothAuth';
@@ -13,6 +14,7 @@ async function run(fn: () => Promise<ActionResult>, path: string): Promise<Actio
     revalidatePath(path);
     return r;
   } catch (e) {
+    unstable_rethrow(e); // e.g. redirect('/login') from getStudio
     return { error: e instanceof Error ? e.message : 'Something went wrong' };
   }
 }

@@ -1,6 +1,7 @@
 import { createServiceClient } from '@/lib/supabase/server';
 import { requireBooth } from '@/lib/server/boothAuth';
 import { handle, json, HttpError } from '@/lib/server/http';
+import { uploadRejection } from '@/lib/server/rules';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_BYTES = 15 * 1024 * 1024;
@@ -20,8 +21,11 @@ export const POST = handle(async (req: Request) => {
   if (!(file instanceof Blob) || file.type !== 'image/jpeg' || file.size > MAX_BYTES) throw new HttpError(400, 'Expected a JPEG under 15 MB');
 
   const db = createServiceClient();
-  const { data: session } = await db.from('sessions').select('id').eq('id', sessionId).eq('booth_id', booth.boothId).maybeSingle();
+  const { data: session } = await db.from('sessions').select('id, ends_at').eq('id', sessionId).eq('booth_id', booth.boothId).maybeSingle();
   if (!session) throw new HttpError(404, 'Session not found');
+  const { count } = await db.from('photos').select('id', { count: 'exact', head: true }).eq('session_id', sessionId).neq('id', id);
+  const rejection = uploadRejection(session.ends_at, Date.now(), count ?? 0);
+  if (rejection) throw new HttpError(409, rejection);
 
   const path = `${booth.studioId}/${sessionId}/${id}.jpg`;
   const { error: upErr } = await db.storage.from('photos').upload(path, file, { contentType: 'image/jpeg', upsert: true });

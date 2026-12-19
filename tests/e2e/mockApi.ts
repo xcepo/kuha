@@ -22,6 +22,10 @@ export async function mockKioskApi(page: Page, opts: { minutes?: number; endsInM
     endsAt = new Date(Date.now() + (opts.endsInMs ?? (opts.minutes ?? 15) * 60_000)).toISOString();
     return r.fulfill(reply(session()));
   });
+  await page.route('**/api/kiosk/demo-session', (r) => {
+    endsAt = new Date(Date.now() + (opts.endsInMs ?? 15 * 60_000)).toISOString();
+    return r.fulfill(reply({ booth: { boothId: '00000000-0000-4000-8000-00000000d001', token: 'public-demo-booth' }, session: session() }));
+  });
   await page.route(`**/api/kiosk/session/${SESSION_ID}`, (r) => r.fulfill(reply(session())));
   await page.route('**/api/kiosk/upload', async (r) => {
     const body = r.request().postDataBuffer()?.toString('latin1') ?? '';

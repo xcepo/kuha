@@ -13,6 +13,8 @@ export const GET = handle(async (req: Request) => {
   ]);
   const signed = await Promise.all(
     (frames ?? []).map(async (f) => {
+      // paths starting with "/" are bundled assets (demo frames in public/), not storage objects
+      if (f.image_path.startsWith('/')) return { id: f.id, name: f.name, preset: f.preset, url: f.image_path };
       const { data } = await db.storage.from('frames').createSignedUrl(f.image_path, 86_400);
       return { id: f.id, name: f.name, preset: f.preset, url: data?.signedUrl ?? null };
     }),

@@ -1,12 +1,12 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import type { RefObject } from 'react';
+import type { RefCallback } from 'react';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Live preview + 3-2-1 countdown for each slot in `slots`. Stops as soon as canCapture turns false. */
 export function CameraStage({ videoRef, ready, slots, total, canCapture, grab, onShot, onFinished }: {
-  videoRef: RefObject<HTMLVideoElement | null>;
+  videoRef: RefCallback<HTMLVideoElement>;
   ready: boolean;
   slots: number[];
   total: number;
