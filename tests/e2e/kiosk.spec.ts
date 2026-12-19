@@ -13,6 +13,12 @@ test('full kiosk session: consent, strip, 4 shots, review, done; shots uploaded'
   await expect.poll(() => api.uploads.filter((u) => u.kind === 'shot').length, { timeout: 20_000 }).toBe(4);
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByRole('heading', { name: /Thank you/ })).toBeVisible();
+  await expect(page.getByTestId('final-photo')).toBeVisible();
+  await expect(page.getByTestId('gallery-qr')).toHaveAttribute('data-url', /\/g\/gallery-test-id-000000$/);
+  await expect.poll(() => api.uploads.filter((u) => u.kind === 'composite').length, { timeout: 20_000 }).toBe(1);
+  await expect(page.getByText('All photos uploaded.')).toBeVisible({ timeout: 10_000 });
+  await page.getByRole('button', { name: 'Finish' }).click();
+  await expect(page.getByRole('button', { name: 'Staff: start session' })).toBeVisible();
 });
 
 test('wrong staff PIN shows an error and does not start', async ({ page }) => {

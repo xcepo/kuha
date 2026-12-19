@@ -1,0 +1,9 @@
+/* Only the 4x6 print sheet is printed; it is portaled directly under <body>. */
+#print-sheet { display: none; }
+@media print {
+  @page { size: 4in 6in; margin: 0; }
+  html, body { margin: 0; padding: 0; height: auto !important; min-height: 0 !important; }
+  body > *:not(#print-sheet) { display: none !important; }
+  #print-sheet { display: block; width: 4in; height: 6in; overflow: hidden; }
+  #print-sheet img { display: block; width: 4in; height: 6in; object-fit: contain; }
+}

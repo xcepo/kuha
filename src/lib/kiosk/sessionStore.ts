@@ -14,6 +14,8 @@ export type SavedSession = {
   shotIds: string[];
   retakesUsed: number;
   filter: string;
+  compositeId?: string; // reused after a reload so the composite upload overwrites instead of duplicating
+  printsUsed?: number;
 };
 
 const KEY = 'kuha.session';

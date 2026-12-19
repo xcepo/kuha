@@ -292,7 +292,7 @@ export function KioskApp({ mode }: { mode: KioskMode }) {
       )}
 
       {step === 'done' && session && (
-        <DoneScreen session={session} shots={shots} frame={frame} stickers={stickers} onFinish={finish} />
+        <DoneScreen session={session} shots={shots} frame={frame} stickers={stickers} onUpdate={update} onUploadNow={() => booth && void flush(uploader(booth))} onFinish={finish} />
       )}
 
       {dialog === 'start' && (
