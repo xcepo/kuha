@@ -47,8 +47,11 @@ insert into frames (id, studio_id, name, preset, image_path) values
 -- Sample sales for the last 14 days (refreshed daily by the cleanup cron).
 select refresh_demo_sales();
 
--- Read-only dashboard demo: create the user demo@kuha.app in Supabase Auth with
--- user metadata {"skip_studio": "true"}, then run this seed again to link it as staff.
+-- Read-only dashboard demo: create the user demo@kuha.app in Supabase Auth, then run this seed again.
+-- Signup gives every new user their own studio; remove the demo user's so it only sees the demo studio.
+delete from studios where id in (
+  select m.studio_id from members m join auth.users u on u.id = m.user_id
+  where u.email = 'demo@kuha.app' and m.role = 'owner');
 insert into members (studio_id, user_id, role)
   select '00000000-0000-4000-8000-00000000d000', id, 'staff' from auth.users where email = 'demo@kuha.app'
   on conflict do nothing;

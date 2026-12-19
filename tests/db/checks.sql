@@ -56,3 +56,15 @@ do $$ begin
   if (select count(*) from sessions) = 0 then raise exception 'C1: demo dashboard should show seeded sample sales'; end if;
 end $$;
 reset role;
+
+-- Seed re-run after the demo user signed up normally (got its own studio): it ends up only in the demo studio.
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000d2', 'demo2@kuha.app');
+update auth.users set email = 'old-demo@kuha.app' where email = 'demo@kuha.app';
+update auth.users set email = 'demo@kuha.app' where id = '00000000-0000-0000-0000-0000000000d2';
+\i supabase/seed.sql
+do $$ begin
+  if (select count(*) from members where user_id = '00000000-0000-0000-0000-0000000000d2') <> 1
+     or not exists (select 1 from members where user_id = '00000000-0000-0000-0000-0000000000d2' and studio_id = '00000000-0000-4000-8000-00000000d000' and role = 'staff') then
+    raise exception 'demo user should be staff of the demo studio only';
+  end if;
+end $$;

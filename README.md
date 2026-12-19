@@ -42,7 +42,7 @@ supabase/           migrations + demo seed
 2. `cp .env.example .env.local` and fill in the keys (Project Settings → API).
 3. `npm install && npm run dev`, then open http://localhost:3000.
 
-The seed creates two demo studios: one the public kiosk demo writes to, and one with sample sales that the public demo dashboard reads, so demo visitors never see each other's photos. For the read-only demo dashboard: in Supabase Auth add the user `demo@kuha.app` with user metadata `{"skip_studio": "true"}`, run `supabase/seed.sql` again, and set `NEXT_PUBLIC_DEMO_PASSWORD`.
+The seed creates two demo studios: one the public kiosk demo writes to, and one with sample sales that the public demo dashboard reads, so demo visitors never see each other's photos. For the read-only demo dashboard: in Supabase Auth add the user `demo@kuha.app`, run `supabase/seed.sql` again, and set `NEXT_PUBLIC_DEMO_PASSWORD`.
 
 ## Tests
 
