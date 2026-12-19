@@ -2,7 +2,7 @@
 
 Kiosk and dashboard software for mall self-photo studios. A browser kiosk runs each paid session (timer, layout, 3-2-1 shots, retakes, filters, stickers, print, QR download). A web dashboard lets the owner manage booths, packages and frames, and see daily sales.
 
-**Try it:** open `/kiosk/demo` (uses your webcam, no sign-up) or "Try the dashboard" on the home page.
+**Live demo: https://kuha-kohl.vercel.app/** — try the [kiosk](https://kuha-kohl.vercel.app/kiosk/demo) (uses your webcam, no sign-up) or "Try the dashboard" on the home page.
 
 | Pick a layout | Review: filters, stickers, retake | Print and QR download |
 |---|---|---|
